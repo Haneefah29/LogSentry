@@ -1,7 +1,10 @@
 
 import re
+import json
 from datetime import datetime, timedelta
 from collections import Counter
+import argparse
+import csv
 
 
 FAILURE_THRESHOLD = 5
@@ -55,6 +58,7 @@ def detect_brute_force(parsed_logs, field="ip"):
 
 def detect_password_spraying(parsed_logs):
     failed_by_ip = {}
+    suspicious_ips = []
 
     # Group failed login records by IP
     for record in parsed_logs:
@@ -66,7 +70,6 @@ def detect_password_spraying(parsed_logs):
 
             failed_by_ip[ip].append(record)
 
-            suspicious_ips = []
 
     # Examine each IP separately
     for ip, records in failed_by_ip.items():
@@ -88,51 +91,298 @@ def detect_password_spraying(parsed_logs):
 
             # Check the password-spraying threshold
             if len(usernames) >= SPRAY_THRESHOLD:
-              suspicious_ips.append(ip)
-              break
+                suspicious_ips.append(ip)
+                break
 
     return suspicious_ips
 
+def parse_syslog_line(line):
+     pattern = r"(?P<timestamp>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}) (?P<hostname>\S+) (?P<service>\w+)\[(?P<pid>\d+)\]:"
+
+     username_pattern = r"(?:Failed|Accepted) password for (?:invalid user )?(?P<username>\w+)"
+
+     status_pattern = r"(?P<status>Failed|Accepted) password"
+
+     ip_pattern = r"from (?P<ip>\d{1,3}(?:\.\d{1,3}){3})"
+
+     match = re.match(pattern, line)
+     username_match = re.search(username_pattern, line)
+     status_match = re.search(status_pattern, line)
+     ip_match = re.search(ip_pattern, line)
+
+     if match and username_match and ip_match and status_match:
+            record = match.groupdict()
+
+            record["datetime"] = datetime.strptime(
+                f"{record['timestamp']} 2026",
+                "%b %d %H:%M:%S %Y"
+           )
+
+            record["username"] = username_match.group("username")
+            record["ip"] = ip_match.group("ip")
+
+            status = status_match.group("status")
+
+            if status == "Accepted":
+                record["status"] = "SUCCESS"
+            else:
+                record["status"] = "FAILED"
+
+            return record
+     return None
+
+def load_logs(file_path, log_format):
+    parsed_logs = []
+
+    try:
+        with open(file_path, "r") as file:
+            if not file.read().strip():
+               print("LogSentry: No log entries found.")
+               return None
+
+            file.seek(0)
+
+            for line in file:
+                if log_format == "custom":
+                    match = re.search(pattern, line)
+
+                    if match:
+                        record = match.groupdict()
+
+                        record["datetime"] = datetime.strptime(
+                            record["timestamp"],
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+
+                    else:
+                        record = None
+
+                elif log_format == "syslog":
+                    record = parse_syslog_line(line)
+
+                else:
+                    record = None
+
+                if record is not None:
+                    parsed_logs.append(record)
+
+    except FileNotFoundError:
+        print(f"Error: Log file '{file_path}' was not found.")
+        return None
+
+    return parsed_logs
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description="LogSentry - Brute Force Login Detector"
+    )
+
+    parser.add_argument(
+        "--format",
+        choices=["custom", "syslog"],
+        default="custom",
+        help="Log format to parse"
+    )
+
+    return parser.parse_args()
+
+
+
+def create_alerts(parsed_logs):
+    alerts = []
+
+    # 1. Brute force by IP
+    suspicious_ips = detect_brute_force(
+        parsed_logs, field="ip"
+    )
+
+    for ip in suspicious_ips:
+        failed_records = [
+            record for record in parsed_logs
+            if record["ip"] == ip
+            and record["status"] == "FAILED"
+        ]
+
+        alert = {
+            "time": failed_records[-1]["datetime"].strftime(
+                "%Y-%m-%d %H:%M:%S"
+            ),
+            "ip": ip,
+            "user": "",
+            "count": len(failed_records),
+            "rule_name": "Brute Force by IP"
+        }
+
+        alerts.append(alert)
+
+    # 2. Brute force by username
+    suspicious_usernames = detect_brute_force(
+        parsed_logs, field="username"
+    )
+
+    for username in suspicious_usernames:
+        failed_records = [
+            record for record in parsed_logs
+            if record["username"] == username
+            and record["status"] == "FAILED"
+        ]
+
+        alert = {
+            "time": failed_records[-1]["datetime"].strftime(
+                "%Y-%m-%d %H:%M:%S"
+            ),
+            "ip": "",
+            "user": username,
+            "count": len(failed_records),
+            "rule_name": "Brute Force by Username"
+        }
+
+        alerts.append(alert)
+
+    # 3. Password spraying
+    suspicious_spray_ips = detect_password_spraying(parsed_logs)
+
+    for ip in suspicious_spray_ips:
+        failed_records = [
+            record for record in parsed_logs
+            if record["ip"] == ip
+            and record["status"] == "FAILED"
+        ]
+
+        usernames = {
+            record["username"] for record in failed_records
+        }
+
+        alert = {
+            "time": failed_records[-1]["datetime"].strftime(
+                "%Y-%m-%d %H:%M:%S"
+            ),
+            "ip": ip,
+            "user": "",
+            "count": len(usernames),
+            "rule_name": "Password Spraying"
+        }
+
+        alerts.append(alert)
+
+    return alerts
+
+def export_csv(alerts, filename="alerts.csv"):
+    if not alerts:
+        print("LogSentry: No alerts to export.")
+        return
+
+    with open(filename, "w", newline="") as file:
+        fieldnames = [
+            "time",
+            "ip",
+            "user",
+            "count",
+            "rule_name"
+        ]
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=fieldnames
+        )
+
+        writer.writeheader()
+        writer.writerows(alerts)
+
+    print(f"LogSentry: Alerts exported to {filename}")
+
+
+def export_json(alerts, filename="alerts.json"):
+    if not alerts:
+        print("LogSentry: No alerts to export.")
+        return
+
+    with open(filename, "w") as file:
+        json.dump(alerts, file, indent=4)
+
+    print(f"LogSentry: Alerts exported to {filename}")
+
+
+
+def print_alert_summary(alerts):
+    if not alerts:
+        print("\nLogSentry: No alerts detected.")
+        return
+
+    print("\n------ Security Alert Summary ------")
+
+    headers = ["TIME", "IP", "USER", "COUNT", "RULE"]
+
+    print("-" * 105)
+    print(
+        f"{headers[0]:<20} "
+        f"{headers[1]:<16} "
+        f"{headers[2]:<12} "
+        f"{headers[3]:<7} "
+        f"{headers[4]}"
+    )
+    print("-" * 105)
+
+    for alert in alerts:
+        print(
+            f"{alert['time']:<20} "
+            f"{alert['ip']:<16} "
+            f"{alert['user']:<12} "
+            f"{alert['count']:<7} "
+            f"{alert['rule_name']}"
+        )
+
+    print("-" * 105)
+
 
 def main():
-    parsed_logs = []
+    args = parse_arguments()
 
     total_lines = 0
     successful_logins = 0
     failed_logins = 0
     malformed_lines = 0
 
-    with open("sample_auth.log", "r") as file:
-        for line in file:
-            total_lines += 1
-            line = line.strip()
+    log_format = args.format
 
-            match = re.search(pattern, line)
+    if log_format == "custom":
+       file_path = "sample_auth.log"
+    else:
+       file_path = "sample_auth_syslog.log"
 
-            if match:
-                record = match.groupdict()
+    parsed_logs = load_logs(file_path, log_format)
+    if parsed_logs is None:
+        return
 
-                record["datetime"] = datetime.strptime(
-                    record["timestamp"],
-                    "%Y-%m-%d %H:%M:%S"
-                )
+    with open(file_path, "r") as file:
+        total_lines = sum(1 for line in file)
 
-                parsed_logs.append(record)
+    successful_logins = sum(
+    1 for record in parsed_logs
+    if record["status"] == "SUCCESS"
+    )
 
-                if record["status"] == "SUCCESS":
-                    successful_logins += 1
+    failed_logins = sum(
+    1 for record in parsed_logs
+    if record["status"] == "FAILED"
+   )
 
-                elif record["status"] == "FAILED":
-                    failed_logins += 1
-
-            else:
-                malformed_lines += 1
+    malformed_lines = total_lines - len(parsed_logs)
 
     suspicious_ips = detect_brute_force(parsed_logs, field="ip")
 
     suspicious_usernames = detect_brute_force(parsed_logs, field="username")
 
     suspicious_spraying_ips = detect_password_spraying(parsed_logs)
+
+    alerts = create_alerts(parsed_logs)
+
+    print("\n------ Generated Alerts ------")
+    print(alerts)
+
+    export_csv(alerts)
+    export_json(alerts)
+    print_alert_summary(alerts)
 
     print("\n------ Brute Force Detection ------")
 
