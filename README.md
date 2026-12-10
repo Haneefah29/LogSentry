@@ -6,21 +6,26 @@ LogSentry is a beginner-friendly cybersecurity project developed using Python. I
 
 The project focuses on log parsing, brute-force detection, password-spraying detection, and basic defensive security analysis.
 
-LogSentry uses generated authentication logs to simulate login activity and demonstrate how simple detection rules can help identify potentially suspicious behaviour.
+LogSentry supports both custom-generated authentication logs and realistic Linux SSH authentication logs (syslog format).
 
 ## Features
 
 - Reads authentication logs line by line.
+- Supports two log formats: custom authentication logs and Linux SSH/syslog logs.
+- Selects the log format using command-line arguments.
 - Extracts timestamps, usernames, IP addresses, and login statuses using regular expressions.
 - Stores valid log entries as dictionaries.
 - Counts successful and failed login attempts.
 - Identifies and skips malformed log entries without crashing.
+- Handles missing and empty log files with clear messages.
 - Detects repeated failed login attempts against IP addresses.
 - Detects repeated failed login attempts against usernames.
 - Identifies potential password-spraying activity by tracking distinct usernames targeted by an IP address.
 - Uses configurable failure thresholds and time windows.
 - Displays the top five IP addresses and usernames by failed login attempts.
 - Generates a summary report of analysed logs.
+- Exports security alerts to CSV and JSON files.
+- Displays a formatted security alert summary in the terminal.
 - Includes automated tests using pytest to verify detection behaviour.
 
 ## Detection Rules
@@ -44,6 +49,8 @@ These rules are configurable and serve as basic detection heuristics. An alert i
 - File Handling
 - `datetime` and `timedelta`
 - `collections.Counter`
+- `argparse`
+- `csv` and `json`
 - Dictionaries, Lists, and Sets
 - pytest
 
@@ -52,7 +59,9 @@ These rules are configurable and serve as basic detection heuristics. An alert i
 ```text
 LogSentry/
 ├── README.md
+├── .gitignore
 ├── sample_auth.log
+├── sample_auth_syslog.log
 ├── logsentry.py
 └── test_logsentry.py
 ```
@@ -79,11 +88,43 @@ SPRAY_WINDOW_MINUTES = 2
 1. Clone or download this repository.
 2. Make sure Python is installed.
 3. Open the project folder in your terminal.
-4. Run:
+
+### Parse custom authentication logs
+
+```bash
+python logsentry.py --format custom
+```
+
+### Parse Linux SSH/syslog authentication logs
+
+```bash
+python logsentry.py --format syslog
+```
+
+The custom format is selected by default, so this also works:
 
 ```bash
 python logsentry.py
 ```
+
+### Generated Reports
+
+After analysing the logs, LogSentry generates:
+
+- `alerts.csv` — security alerts in CSV format.
+- `alerts.json` — security alerts in JSON format.
+
+Each alert contains:
+
+- Time
+- IP address
+- Username
+- Count
+- Rule name
+
+The terminal also displays a formatted security alert summary.
+
+These report files are generated when alerts are detected and are not tracked in Git.
 
 ## Running Automated Tests
 
@@ -98,7 +139,7 @@ python -m pip install pytest
 Run the tests:
 
 ```bash
-python -m pytest
+python -m pytest -v
 ```
 
 The test suite currently contains seven tests covering brute-force detection, username-based detection, password-spraying detection, and multiple detection scenarios.
@@ -107,20 +148,31 @@ The test suite currently contains seven tests covering brute-force detection, us
 
 ## Sample Results
 
-The latest test dataset contains 73 log lines:
+### Custom Authentication Logs
+
+The custom test dataset contains 73 log lines:
 
 - 70 valid authentication records.
 - 30 successful login attempts.
 - 40 failed login attempts.
 - 3 malformed entries.
 
-The parser successfully processed all valid records, skipped malformed entries, and generated the expected summary report.
+### Linux SSH/Syslog Logs
 
-The detection system also successfully identified the simulated brute-force and password-spraying patterns.
+The synthetic syslog dataset contains 8 log lines:
+
+- 7 valid authentication records.
+- 1 successful login attempt.
+- 6 failed login attempts.
+- 1 malformed entry.
+
+Both formats were successfully processed, and the parser skipped malformed entries without crashing.
+
+The detection system also identified simulated brute-force and password-spraying patterns and generated the corresponding security reports.
 
 ## Ethics and Legal Notice
 
-This project uses generated sample logs containing fictional usernames and private IP addresses.
+This project uses generated sample logs containing fictional usernames and synthetic IP addresses.
 
 Scanning or attacking systems without ownership or explicit permission is illegal and unethical. All testing and analysis for this project are conducted using generated data or systems that I own or have permission to test.
 
@@ -133,6 +185,9 @@ Through this project, I practised:
 - Working with dates and timestamps.
 - Counting and analysing authentication events.
 - Implementing time-window-based detection logic.
+- Parsing different authentication log formats.
+- Handling malformed, missing, and empty log files.
+- Exporting security alerts to CSV and JSON.
 - Understanding brute-force and password-spraying patterns.
 - Writing automated tests using pytest.
 - Applying basic defensive security concepts.
