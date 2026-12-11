@@ -27,6 +27,10 @@ LogSentry supports both custom-generated authentication logs and realistic Linux
 - Exports security alerts to CSV and JSON files.
 - Displays a formatted security alert summary in the terminal.
 - Includes automated tests using pytest to verify detection behaviour.
+- Continuously monitors authentication logs for newly appended entries.
+- Parses and analyses incoming log entries in real time.
+- Supports live monitoring in both custom and Linux SSH/syslog formats.
+- Avoids repeatedly displaying the same alert during a monitoring session.
 
 ## Detection Rules
 
@@ -53,6 +57,7 @@ These rules are configurable and serve as basic detection heuristics. An alert i
 - `csv` and `json`
 - Dictionaries, Lists, and Sets
 - pytest
+- `time` (polling interval for continuous monitoring)
 
 ## Project Structure
 
@@ -88,6 +93,38 @@ SPRAY_WINDOW_MINUTES = 2
 1. Clone or download this repository.
 2. Make sure Python is installed.
 3. Open the project folder in your terminal.
+
+### Continuous Log Monitoring (Follow Mode)
+
+LogSentry supports continuous monitoring of authentication logs. Follow mode watches the selected log file for newly appended entries and analyses them in real time.
+
+Existing log entries are not reprocessed when monitoring starts.
+
+**Monitor custom authentication logs:**
+
+```bash
+python logsentry.py --follow
+```
+
+**Monitor Linux SSH/syslog authentication logs:**
+
+```bash
+python logsentry.py --format syslog --follow
+```
+
+**How Follow Mode Works:**
+
+- Monitors the selected authentication log file for new entries.
+- Parses incoming entries using the selected log format.
+- Skips malformed entries without interrupting monitoring.
+- Applies the existing brute-force and password-spraying detection rules.
+- Generates security alerts when suspicious activity is detected.
+- Avoids repeatedly displaying the same alert during a monitoring session.
+- Uses a one-second polling interval when waiting for new entries.
+
+Press `Ctrl+C` to stop continuous monitoring safely.
+
+Follow mode currently monitors newly appended entries and does not automatically handle log rotation or file replacement.
 
 ### Parse custom authentication logs
 
@@ -144,7 +181,9 @@ python -m pytest -v
 
 The test suite currently contains seven tests covering brute-force detection, username-based detection, password-spraying detection, and multiple detection scenarios.
 
-**Latest test result:** 7 passed.
+**Latest automated test result:** 7 passed.
+
+**Manual testing:** Follow mode successfully detected simulated brute-force activity in both custom and Linux SSH/syslog formats.
 
 ## Sample Results
 
@@ -191,6 +230,8 @@ Through this project, I practised:
 - Understanding brute-force and password-spraying patterns.
 - Writing automated tests using pytest.
 - Applying basic defensive security concepts.
+- Implementing continuous log monitoring and real-time alert generation.
+- Working with file positions and polling intervals.
 
 ## Author
 
