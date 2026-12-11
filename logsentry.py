@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from collections import Counter
 import argparse
 import csv
+import time
 
 
 FAILURE_THRESHOLD = 5
@@ -172,6 +173,73 @@ def load_logs(file_path, log_format):
 
     return parsed_logs
 
+def follow_log(file_path, log_format):
+    parsed_logs = []
+    emitted_alerts = set()
+    file_position = 0
+
+    try:
+        print(f"LogSentry: Monitoring {file_path}...")
+        print("Waiting for new log entries. Press Ctrl+C to stop.")
+
+        with open(file_path, "r") as file:
+            file_position = file.seek(0, 2)
+
+        while True:
+            with open(file_path, "r") as file:
+                file.seek(file_position)
+                new_lines = file.readlines()
+                file_position = file.tell()
+
+            for line in new_lines:
+                if log_format == "custom":
+                    match = re.search(pattern, line)
+
+                    if match:
+                        record = match.groupdict()
+                        record["datetime"] = datetime.strptime(
+                            record["timestamp"],
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                    else:
+                        record = None
+
+                elif log_format == "syslog":
+                    record = parse_syslog_line(line)
+
+                else:
+                    record = None
+
+                if record is None:
+                    print("LogSentry: Malformed log entry skipped.")
+                    continue
+
+                print(f"Parsed log entry: {record}")
+
+                parsed_logs.append(record)
+                alerts = create_alerts(parsed_logs)
+
+                for alert in alerts:
+                    alert_key = (
+                        alert["rule_name"],
+                        alert["ip"],
+                        alert["user"]
+                    )
+
+                    if alert_key not in emitted_alerts:
+                        emitted_alerts.add(alert_key)
+                        print("\n------ NEW SECURITY ALERT ------")
+                        print(alert)
+
+            if not new_lines:
+                time.sleep(1)
+
+    except FileNotFoundError:
+        print(f"Error: Log file '{file_path}' was not found.")
+
+    except KeyboardInterrupt:
+        print("\nLogSentry: Follow mode stopped.")
+
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description="LogSentry - Brute Force Login Detector"
@@ -183,6 +251,11 @@ def parse_arguments():
         default="custom",
         help="Log format to parse"
     )
+    parser.add_argument(
+        "--follow",
+        action="store_true",
+        help="Continuously monitor the log file for new entries"
+   )
 
     return parser.parse_args()
 
@@ -349,6 +422,9 @@ def main():
        file_path = "sample_auth.log"
     else:
        file_path = "sample_auth_syslog.log"
+    if args.follow:
+        follow_log(file_path, log_format)
+        return
 
     parsed_logs = load_logs(file_path, log_format)
     if parsed_logs is None:
