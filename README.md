@@ -23,14 +23,20 @@ LogSentry supports both custom-generated authentication logs and realistic Linux
 - Identifies potential password-spraying activity by tracking distinct usernames targeted by an IP address.
 - Uses configurable failure thresholds and time windows.
 - Displays the top five IP addresses and usernames by failed login attempts.
-- Generates a summary report of analysed logs.
+- Generates summary reports of analysed logs.
 - Exports security alerts to CSV and JSON files.
-- Displays a formatted security alert summary in the terminal.
-- Includes automated tests using pytest to verify detection behaviour.
-- Continuously monitors authentication logs for newly appended entries.
-- Parses and analyses incoming log entries in real time.
-- Supports live monitoring in both custom and Linux SSH/syslog formats.
+- Displays formatted security alert summaries in the terminal.
+- Continuously monitors authentication logs using the optional `--follow` mode.
+- Parses incoming log entries in real time in both supported formats.
 - Avoids repeatedly displaying the same alert during a monitoring session.
+- Includes automated tests using pytest to verify detection behaviour.
+- Provides an interactive Streamlit dashboard for analysing uploaded authentication logs.
+- Displays total, successful, and failed login statistics, alongside security alert counts.
+- Visualises failed login activity over time.
+- Displays flagged IP addresses and their associated detection rules.
+- Classifies IP addresses as Private, Public, or Special-use.
+- Uses colour-coded classifications to distinguish IP address categories in the dashboard.
+- Includes an incident report with security findings, an incident timeline, and defensive recommendations.
 
 ## Detection Rules
 
@@ -58,17 +64,27 @@ These rules are configurable and serve as basic detection heuristics. An alert i
 - Dictionaries, Lists, and Sets
 - pytest
 - `time` (polling interval for continuous monitoring)
+- Streamlit
+- pandas
+- ipaddress
 
 ## Project Structure
 
 ```text
 LogSentry/
 ├── README.md
+├── INCIDENT.md
 ├── .gitignore
+├── app.py
+├── logsentry.py
+├── test_logsentry.py
+├── requirements.txt
 ├── sample_auth.log
 ├── sample_auth_syslog.log
-├── logsentry.py
-└── test_logsentry.py
+└── screenshots/
+    ├── dashboard-overview.png
+    ├── failed-logins-chart.png
+    └── flagged-ip-table.png
 ```
 
 ## Configuration
@@ -90,9 +106,54 @@ SPRAY_WINDOW_MINUTES = 2
 
 ## How to Run
 
-1. Clone or download this repository.
-2. Make sure Python is installed.
-3. Open the project folder in your terminal.
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Haneefah29/LogSentry.git
+cd LogSentry
+```
+
+### 2. Install Dependencies
+
+```bash
+python -m pip install streamlit pandas pytest
+```
+
+### 3. Run the Command-Line Tool
+
+Analyse a custom authentication log:
+
+```bash
+python logsentry.py
+```
+
+Analyse a Linux SSH syslog file:
+
+```bash
+python logsentry.py --format syslog
+```
+
+Enable continuous log monitoring:
+
+```bash
+python logsentry.py --follow
+```
+
+### 4. Run the Streamlit Dashboard
+
+```bash
+python -m streamlit run app.py
+```
+
+Streamlit will open the LogSentry dashboard in your browser.
+
+Upload an authentication log file, select its format, and view login statistics, failed-login activity, security alerts, and IP address classifications.
+
+### 5. Run Automated Tests
+
+```bash
+python -m pytest -v
+```
 
 ### Continuous Log Monitoring (Follow Mode)
 
@@ -205,15 +266,46 @@ The synthetic syslog dataset contains 8 log lines:
 - 6 failed login attempts.
 - 1 malformed entry.
 
-Both formats were successfully processed, and the parser skipped malformed entries without crashing.
+### Streamlit Dashboard
 
-The detection system also identified simulated brute-force and password-spraying patterns and generated the corresponding security reports.
+When analysing the custom authentication dataset, the dashboard displays:
+
+- Total logins: 70.
+- Successful logins: 30.
+- Failed logins: 40.
+- Security alerts: 4.
+- Failed login activity visualised over time.
+- Flagged IP addresses with their associated detection rules.
+- Colour-coded IP classifications: Private, Public, and Special-use.
+
+Both log formats were successfully processed, and malformed entries were skipped without crashing.
+
+The detection system identified simulated brute-force and password-spraying patterns and generated the corresponding security reports.
+
+These results demonstrate detection of suspicious activity in synthetic logs; they do not establish that any account was compromised.
+
+## Dashboard Screenshots
+
+### Dashboard Overview
+![LogSentry Dashboard Overview](screenshots/dashboard-overview.png)
+
+### Failed Login Activity
+![Failed Logins Over Time](screenshots/failed-logins-chart.png)
+
+### Flagged IP Addresses
+![Flagged IP Addresses and IP Classifications](screenshots/flagged-ip-table.png)
 
 ## Ethics and Legal Notice
 
+LogSentry is a defensive cybersecurity tool designed for analysing authentication logs and identifying suspicious login activity.
+
 This project uses generated sample logs containing fictional usernames and synthetic IP addresses.
 
-Scanning or attacking systems without ownership or explicit permission is illegal and unethical. All testing and analysis for this project are conducted using generated data or systems that I own or have permission to test.
+Users should only analyse log files they own or are explicitly authorised to access. Testing and analysis must only be conducted on systems owned by the user or with proper permission.
+
+Unauthorised access, scanning, or attacks against computer systems are illegal and unethical.
+
+This project is intended strictly for educational and defensive security purposes.
 
 ## Learning Objectives
 
