@@ -62,18 +62,18 @@ These rules are configurable and serve as basic detection heuristics. An alert i
 - `argparse`
 - `csv` and `json`
 - Dictionaries, Lists, and Sets
-- pytest
 - `time` (polling interval for continuous monitoring)
 - Streamlit
 - pandas
-- ipaddress
+- `ipaddress`
+- pytest
 
 ## Project Structure
 
 ```text
 LogSentry/
 ├── README.md
-├── INCIDENT.md
+├── incident.md
 ├── .gitignore
 ├── app.py
 ├── logsentry.py
@@ -116,7 +116,7 @@ cd LogSentry
 ### 2. Install Dependencies
 
 ```bash
-python -m pip install streamlit pandas pytest
+python -m pip install -r requirements.txt
 ```
 
 ### 3. Run the Command-Line Tool
@@ -127,7 +127,7 @@ Analyse a custom authentication log:
 python logsentry.py
 ```
 
-Analyse a Linux SSH syslog file:
+Analyse a Linux SSH/syslog file:
 
 ```bash
 python logsentry.py --format syslog
@@ -155,25 +155,25 @@ Upload an authentication log file, select its format, and view login statistics,
 python -m pytest -v
 ```
 
-### Continuous Log Monitoring (Follow Mode)
+## Continuous Log Monitoring (Follow Mode)
 
 LogSentry supports continuous monitoring of authentication logs. Follow mode watches the selected log file for newly appended entries and analyses them in real time.
 
 Existing log entries are not reprocessed when monitoring starts.
 
-**Monitor custom authentication logs:**
+Monitor custom authentication logs:
 
 ```bash
 python logsentry.py --follow
 ```
 
-**Monitor Linux SSH/syslog authentication logs:**
+Monitor Linux SSH/syslog authentication logs:
 
 ```bash
 python logsentry.py --format syslog --follow
 ```
 
-**How Follow Mode Works:**
+### How Follow Mode Works
 
 - Monitors the selected authentication log file for new entries.
 - Parses incoming entries using the selected log format.
@@ -182,30 +182,11 @@ python logsentry.py --format syslog --follow
 - Generates security alerts when suspicious activity is detected.
 - Avoids repeatedly displaying the same alert during a monitoring session.
 - Uses a one-second polling interval when waiting for new entries.
-
-Press `Ctrl+C` to stop continuous monitoring safely.
+- Press `Ctrl+C` to stop continuous monitoring safely.
 
 Follow mode currently monitors newly appended entries and does not automatically handle log rotation or file replacement.
 
-### Parse custom authentication logs
-
-```bash
-python logsentry.py --format custom
-```
-
-### Parse Linux SSH/syslog authentication logs
-
-```bash
-python logsentry.py --format syslog
-```
-
-The custom format is selected by default, so this also works:
-
-```bash
-python logsentry.py
-```
-
-### Generated Reports
+## Generated Reports
 
 After analysing the logs, LogSentry generates:
 
@@ -223,28 +204,6 @@ Each alert contains:
 The terminal also displays a formatted security alert summary.
 
 These report files are generated when alerts are detected and are not tracked in Git.
-
-## Running Automated Tests
-
-LogSentry uses pytest to verify its detection logic.
-
-Install pytest if it is not already installed:
-
-```bash
-python -m pip install pytest
-```
-
-Run the tests:
-
-```bash
-python -m pytest -v
-```
-
-The test suite currently contains seven tests covering brute-force detection, username-based detection, password-spraying detection, and multiple detection scenarios.
-
-**Latest automated test result:** 7 passed.
-
-**Manual testing:** Follow mode successfully detected simulated brute-force activity in both custom and Linux SSH/syslog formats.
 
 ## Sample Results
 
@@ -287,13 +246,38 @@ These results demonstrate detection of suspicious activity in synthetic logs; th
 ## Dashboard Screenshots
 
 ### Dashboard Overview
+
 ![LogSentry Dashboard Overview](screenshots/dashboard-overview.png)
 
 ### Failed Login Activity
+
 ![Failed Logins Over Time](screenshots/failed-logins-chart.png)
 
 ### Flagged IP Addresses
+
 ![Flagged IP Addresses and IP Classifications](screenshots/flagged-ip-table.png)
+
+## Incident Report
+
+The project includes an incident report documenting the findings from the custom authentication log dataset, the incident timeline, and recommended defensive measures.
+
+See [incident.md](incident.md).
+
+## Running Automated Tests
+
+LogSentry uses pytest to verify its detection logic.
+
+Run the tests:
+
+```bash
+python -m pytest -v
+```
+
+The test suite currently contains seven tests covering brute-force detection, username-based detection, password-spraying detection, and multiple detection scenarios.
+
+**Latest automated test result:** 7 passed.
+
+**Manual testing:** Follow mode successfully detected simulated brute-force activity in both custom and Linux SSH/syslog formats.
 
 ## Ethics and Legal Notice
 
@@ -324,6 +308,8 @@ Through this project, I practised:
 - Applying basic defensive security concepts.
 - Implementing continuous log monitoring and real-time alert generation.
 - Working with file positions and polling intervals.
+- Building an interactive security dashboard with Streamlit.
+- Classifying IP addresses using Python's `ipaddress` module.
 
 ## Author
 
