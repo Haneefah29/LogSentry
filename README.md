@@ -247,15 +247,15 @@ These results demonstrate detection of suspicious activity in synthetic logs; th
 
 ### Dashboard Overview
 
-![LogSentry Dashboard Overview](screenshots/dashboard-overview.png)
+![LogSentry Dashboard Overview](dashboard-overview.png)
 
 ### Failed Login Activity
 
-![Failed Logins Over Time](screenshots/failed-logins-chart.png)
+![Failed Logins Over Time](failed-logins-chart.png)
 
 ### Flagged IP Addresses
 
-![Flagged IP Addresses and IP Classifications](screenshots/flagged-ip-table.png)
+![Flagged IP Addresses and IP Classifications](flagged-ip-table.png)
 
 ## Incident Report
 
